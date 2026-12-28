@@ -67,9 +67,16 @@ var FUNCTION_URL="https://ycsbovngzobnivsnqlop.supabase.co/functions/v1/clever-p
 var FACILITY="TGA licensed GMP facility";
 function $(i){return document.getElementById(i)}
 function esc(s){return String(s==null?"":s).replace(/[&<>"]/g,function(c){return{"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;"}[c]})}
-function fmtTime(t){return new Date(t).toLocaleString("en-AU",{timeZone:"Australia/Sydney",day:"numeric",month:"short",year:"numeric",hour:"numeric",minute:"2-digit",timeZoneName:"short"})}
-function fmtDay(t){return t?new Date(t+(String(t).length<=10?"T00:00:00":"")).toLocaleDateString("en-AU",{day:"numeric",month:"short",year:"numeric"}):""}
-function fmtMon(t){return t?new Date(t+(String(t).length<=10?"T00:00:00":"")).toLocaleDateString("en-AU",{month:"short",year:"numeric"}):""}
+var MON=["Jan","Feb","Mar","Apr","May","Jun","Jul","Aug","Sep","Oct","Nov","Dec"];
+function parts(t){var m=String(t||"").match(/^(\d{4})-(\d{2})-(\d{2})(?:[T ](\d{2}):(\d{2}))?/);return m?{y:+m[1],mo:+m[2]-1,d:+m[3],h:m[4]!==undefined?+m[4]:null,mi:m[5]!==undefined?+m[5]:null}:null}
+function fmtDay(t){var p=parts(t);return p?p.d+" "+MON[p.mo]+" "+p.y:""}
+function fmtMon(t){var p=parts(t);return p?MON[p.mo]+" "+p.y:""}
+function fmtTime(t){
+  var p=parts(t);if(!p)return "";
+  var ms=Date.UTC(p.y,p.mo,p.d,p.h||0,p.mi||0);
+  try{var f=new Intl.DateTimeFormat("en-AU",{timeZone:"Australia/Sydney",day:"numeric",month:"short",year:"numeric",hour:"numeric",minute:"2-digit",timeZoneName:"short"});return f.format(new Date(ms))}catch(e){}
+  try{var o=new Date(ms+11*3600000);var h=o.getUTCHours(),ap=h>=12?"pm":"am";h=h%12||12;var mn=("0"+o.getUTCMinutes()).slice(-2);return o.getUTCDate()+" "+MON[o.getUTCMonth()]+" "+o.getUTCFullYear()+", "+h+":"+mn+" "+ap+" AEDT"}catch(e){return fmtDay(t)}
+}
 var HELP='<a class="help" href="'+SUPPORT_URL+'">contact customer support</a>';
 var CHK='<svg viewBox="0 0 16 16" fill="none" stroke="#9A5840" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 8.5l3.2 3.2L13 4.5"/></svg>';
 var SEAL={ok:'<path d="M5.5 12.5l4.2 4.2L18.5 7.5"/>',warn:'<path d="M12 6.5v7M12 17.4h.01"/>',q:'<path d="M9.2 9.3a2.9 2.9 0 115 2c-.9.8-2.2 1.3-2.2 2.9M12 17.6h.01"/>'};
@@ -100,5 +107,9 @@ else page(topBlock("q","PLEASE TRY AGAIN","We couldn’t check this code","Pleas
 var m=location.pathname.match(/\/v\/([A-Za-z0-9]+)/),tok=m?m[1]:new URLSearchParams(location.search).get("t");
 if(!tok)page(topBlock("q","VERIFY YOUR PRODUCT","Scan the QR code on your bottle","Use your phone camera on the QR code on the bottle label to check that your product is authentic."));
 else{page(topBlock("q","CHECKING","Checking your product…","Please wait a moment."));
-fetch(FUNCTION_URL,{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({token:tok})}).then(function(r){return r.json()}).then(render).catch(function(){render({result:"error"})})}
+var done=false;
+function safeRender(d){done=true;try{render(d)}catch(e){fail(e)}}
+function fail(e){try{page(topBlock("q","PLEASE TRY AGAIN","We couldn’t show this result","Please try again in a moment."),'<div style="text-align:center"><a class="btn" href="javascript:location.reload()">Try again</a><div style="font-size:10px;color:#A09086;margin-top:10px;word-break:break-all">'+esc(e&&e.message?e.message:e)+'</div></div>')}catch(x){document.getElementById("view").innerHTML="<p style='padding:40px 20px;text-align:center'>Please try again.</p>"}}
+setTimeout(function(){if(!done)fail("No response (timeout)")},15000);
+fetch(FUNCTION_URL,{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({token:tok})}).then(function(r){return r.json()}).then(safeRender).catch(function(e){done=true;fail(e)})}
 </script></body></html>
